@@ -1,5 +1,7 @@
 # Album Shuffle for Muzei
 
+(this is definitely 100% AI - it was made to replace the original tools that no longer work correctly, hopefully in a more sustainable manner.)
+
 A [Muzei](https://muzei.co) source that shuffles a public Google Photos album. There is no server, API key or login.
 
 ## Use
