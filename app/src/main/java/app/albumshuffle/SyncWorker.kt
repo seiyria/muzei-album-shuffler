@@ -1,9 +1,11 @@
 package app.albumshuffle
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
@@ -20,7 +22,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, p
         return try {
             val feed = AlbumFeed(applicationContext)
             feed.sync(link)
-            feed.ensureArtwork()
+            feed.refill()
             ensureScheduled(applicationContext)
             Result.success()
         } catch (e: AlbumException) {
@@ -48,16 +50,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, p
             WorkManager.getInstance(context).enqueueUniqueWork(SYNC_NOW, ExistingWorkPolicy.REPLACE, request)
         }
 
-        /** Schedules the daily sync and the photo timer. */
-        fun ensureScheduled(context: Context, update: Boolean = false) {
+        fun ensureScheduled(context: Context) {
             val request = PeriodicWorkRequest.Builder(SyncWorker::class.java, 1, TimeUnit.DAYS)
                 .setInitialDelay(1, TimeUnit.DAYS)
-                .setConstraints(ShuffleWorker.networkConstraints(context))
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                DAILY, if (update) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, request
-            )
-            ShuffleWorker.schedule(context, update)
+            WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, request)
         }
     }
 }

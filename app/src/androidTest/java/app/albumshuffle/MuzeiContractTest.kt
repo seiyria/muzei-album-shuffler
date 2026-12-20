@@ -36,34 +36,33 @@ class MuzeiContractTest {
         feed.sync(link!!)
         feed.reshuffle()
         assertTrue(store.photoIds().size > 50)
-        assertEquals(1, feed.rows().size)
+        assertEquals(25, feed.rows().size)
 
-        // Muzei asks for more once it reaches the last photo, so one is queued behind it.
-        val first = feed.rows().single()
+        // Work through the first window, opening a few for real.
+        val first = feed.rows()
+        first.take(3).forEach(::open)
+        assertEquals(first.take(3).map { it.photoId }.toSet(), store.seenAt().keys)
+        first.drop(3).forEach { store.markSeen(it.photoId) }
         requestLoad()
-        val queued = feed.rows().last()
-        assertEquals(listOf(first.photoId, queued.photoId), feed.rows().map { it.photoId })
-        open(first)
-        assertEquals(setOf(first.photoId), store.seenAt().keys)
+        val second = feed.rows().filter { it.rowId > first.last().rowId }
+        assertEquals(25, second.size)
+        assertTrue(second.none { row -> first.any { it.photoId == row.photoId } })
 
-        // The timer moves on to the queued photo; Muzei then asks for another.
-        feed.next()
-        assertEquals(listOf(queued), feed.rows())
-        requestLoad()
-        assertEquals(2, feed.rows().size)
-        val second = feed.rows().first()
         // A dead URL is repaired by syncing again.
+        val broken = second.first()
         val deadUrl = "https://lh3.googleusercontent.com/pw/broken"
         store.lastRepair = 0
         store.writableDatabase.execSQL(
-            "UPDATE photos SET url = ? WHERE id = ?", arrayOf(deadUrl, second.photoId)
+            "UPDATE photos SET url = ? WHERE id = ?", arrayOf(deadUrl, broken.photoId)
         )
-        open(second)
-        assertTrue(store.photo(second.photoId)!!.url != deadUrl)
+        open(broken)
+        assertTrue(store.photo(broken.photoId)!!.url != deadUrl)
 
-        // Shuffling moves on and forgets what was seen.
+        // Shuffling replaces the whole queue and forgets what was seen.
+        val before = feed.rows()
         feed.reshuffle()
-        assertTrue(feed.rows().single().rowId > second.rowId)
+        assertEquals(25, feed.rows().size)
+        assertTrue(feed.rows().first().rowId > before.last().rowId)
         assertTrue(store.seenAt().isEmpty())
     }
 }

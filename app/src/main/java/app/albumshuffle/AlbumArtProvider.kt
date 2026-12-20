@@ -21,7 +21,7 @@ class AlbumArtProvider : MuzeiArtProvider() {
     override fun onLoadRequested(initial: Boolean) {
         val context = context ?: return
         if (PhotoStore.get(context).link == null) return
-        AlbumFeed(context).queueNext()
+        AlbumFeed(context).refill()
         SyncWorker.ensureScheduled(context)
     }
 

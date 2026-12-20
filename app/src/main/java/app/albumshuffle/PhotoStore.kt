@@ -19,16 +19,6 @@ class PhotoStore private constructor(context: Context) :
     private val albumId: String? get() = prefs.getString("albumId", null)
     private val albumKey: String? get() = prefs.getString("albumKey", null)
 
-    /** How often the photo changes, one of [ShuffleWorker.INTERVALS]. */
-    var intervalMinutes: Int
-        get() = prefs.getInt("intervalMinutes", 60)
-        set(value) = prefs.edit { putInt("intervalMinutes", value) }
-
-    /** Only change photos and sync on unmetered connections. */
-    var wifiOnly: Boolean
-        get() = prefs.getBoolean("wifiOnly", false)
-        set(value) = prefs.edit { putBoolean("wifiOnly", value) }
-
     /** When a failed image last triggered an early sync. */
     var lastRepair: Long
         get() = prefs.getLong("lastRepair", 0)
