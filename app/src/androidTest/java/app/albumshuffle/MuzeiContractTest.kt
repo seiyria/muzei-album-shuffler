@@ -36,33 +36,30 @@ class MuzeiContractTest {
         feed.sync(link!!)
         feed.reshuffle()
         assertTrue(store.photoIds().size > 50)
-        assertEquals(25, feed.rows().size)
+        assertEquals(1, feed.rows().size)
 
-        // Work through the first window, opening a few for real.
-        val first = feed.rows()
-        first.take(3).forEach(::open)
-        assertEquals(first.take(3).map { it.photoId }.toSet(), store.seenAt().keys)
-        first.drop(3).forEach { store.markSeen(it.photoId) }
+        // Muzei running out keeps the photo on screen; the timer moves on.
+        val first = feed.rows().single()
+        open(first)
+        assertEquals(setOf(first.photoId), store.seenAt().keys)
         requestLoad()
-        val second = feed.rows().filter { it.rowId > first.last().rowId }
-        assertEquals(25, second.size)
-        assertTrue(second.none { row -> first.any { it.photoId == row.photoId } })
+        assertEquals(listOf(first), feed.rows())
+        feed.next()
+        val second = feed.rows().single()
+        assertTrue(second.photoId != first.photoId)
 
         // A dead URL is repaired by syncing again.
-        val broken = second.first()
         val deadUrl = "https://lh3.googleusercontent.com/pw/broken"
         store.lastRepair = 0
         store.writableDatabase.execSQL(
-            "UPDATE photos SET url = ? WHERE id = ?", arrayOf(deadUrl, broken.photoId)
+            "UPDATE photos SET url = ? WHERE id = ?", arrayOf(deadUrl, second.photoId)
         )
-        open(broken)
-        assertTrue(store.photo(broken.photoId)!!.url != deadUrl)
+        open(second)
+        assertTrue(store.photo(second.photoId)!!.url != deadUrl)
 
-        // Shuffling replaces the whole queue and forgets what was seen.
-        val before = feed.rows()
+        // Shuffling moves on and forgets what was seen.
         feed.reshuffle()
-        assertEquals(25, feed.rows().size)
-        assertTrue(feed.rows().first().rowId > before.last().rowId)
+        assertTrue(feed.rows().single().rowId > second.rowId)
         assertTrue(store.seenAt().isEmpty())
     }
 }

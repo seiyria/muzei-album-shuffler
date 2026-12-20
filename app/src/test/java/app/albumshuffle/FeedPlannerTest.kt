@@ -1,63 +1,36 @@
 package app.albumshuffle
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
 class FeedPlannerTest {
-    /** Stands in for Muzei and the two databases. */
+    /** Stands in for Muzei and the photo database. */
     private class Sim(size: Int) {
         val random = Random(1)
         var photos = (1..size).map { "p$it" }.toSet()
-        var rows = listOf<FeedRow>()
         val seenAt = mutableMapOf<String, Long>()
+        var current: String? = null
         var clock = 1L
-        var nextId = 1L
-        var maxLoaded = 0L
 
-        fun refill() {
-            val plan = planFeed(rows, photos, seenAt, random = random)
-            if (plan.newCycle) {
-                val last = seenAt.maxByOrNull { it.value }!!.key
-                seenAt.keys.retainAll { it == last }
-            }
-            rows = rows + plan.addPhotos.map { FeedRow(nextId++, it) }
-            rows = rows.filter { it.rowId !in plan.deleteRows }
-            assertEquals("duplicate rows", rows.size, rows.map { it.photoId }.toSet().size)
-            assertTrue("window too big: ${rows.size}", rows.size <= 51)
-        }
-
-        fun show(row: FeedRow): String {
-            seenAt.putIfAbsent(row.photoId, ++clock)
-            maxLoaded = maxOf(maxLoaded, row.rowId)
-            return row.photoId
-        }
-
-        /** Muzei's default order: new rows by ID, asking for more after the last one. */
+        /** The timer fires, then Muzei opens the new photo unless [fails]. */
         fun next(fails: (String) -> Boolean = { false }): String? {
-            val fresh = rows.filter { it.rowId > maxLoaded }
-            val row = fresh.firstOrNull { !fails(it.photoId) }
-            val shown = row?.let(::show)
-            if (row == null || row == fresh.last()) refill()
-            return shown
-        }
-
-        /** Muzei's random order: any row not shown recently, asking for more every time. */
-        fun nextRandom(): String {
-            refill()
-            val (recent, other) = rows.partition { it.photoId in seenAt }
-            return show(other.ifEmpty { recent }.random(random))
+            val pick = pickNext(photos, seenAt, current, random) ?: return null
+            if (pick.newCycle) seenAt.keys.retainAll { it == current }
+            current = pick.photoId
+            if (fails(pick.photoId)) return null
+            seenAt.putIfAbsent(pick.photoId, ++clock)
+            return pick.photoId
         }
     }
 
     @Test
     fun showsEveryPhotoOnceBeforeRepeating() {
         for (size in listOf(2, 3, 24, 25, 26, 60, 3455)) {
-            val sim = Sim(size).apply { refill() }
+            val sim = Sim(size)
             val first = List(size) { sim.next()!! }
             assertEquals("size $size", sim.photos, first.toSet())
             // The photo on screen sits out the start of the next cycle.
@@ -68,47 +41,28 @@ class FeedPlannerTest {
     }
 
     @Test
-    fun noRepeatsInRandomOrderEither() {
-        val sim = Sim(200)
-        assertEquals(sim.photos, List(200) { sim.nextRandom() }.toSet())
-    }
-
-    @Test
-    fun skippedPhotosComeBack() {
-        val sim = Sim(60).apply { refill() }
-        val failing = sim.rows.take(10).map { it.photoId }.toSet()
-        val shown = mutableSetOf<String>()
-        repeat(15) { sim.next { it in failing }?.let(shown::add) }
-        assertTrue(shown.none { it in failing })
-        repeat(45) { sim.next()?.let(shown::add) }
-        assertEquals(sim.photos, shown)
-    }
-
-    @Test
-    fun recoversWhenEverythingFails() {
-        val sim = Sim(60).apply { refill() }
-        repeat(5) { sim.next { true } }
-        assertEquals(25, sim.rows.size)
-        assertNotNull(sim.next())
+    fun failedPhotosComeBack() {
+        val sim = Sim(60)
+        repeat(10) { assertNull(sim.next { true }) }
+        assertEquals(sim.photos, List(60) { sim.next() }.toSet())
     }
 
     @Test
     fun followsAlbumChanges() {
-        val sim = Sim(60).apply { refill() }
+        val sim = Sim(60)
         repeat(5) { sim.next() }
-        val removed = sim.rows.last().photoId
+        val removed = sim.current!!
         sim.photos = sim.photos - removed + "new"
-        sim.refill()
-        assertFalse(sim.rows.any { it.photoId == removed })
         assertTrue("new" in List(55) { sim.next() })
+        assertTrue(List(200) { sim.next() }.none { it == removed })
     }
 
     @Test
     fun handlesTinyAlbums() {
-        assertEquals(FeedPlan(), planFeed(emptyList(), emptySet(), emptyMap()))
-        val sim = Sim(1).apply { refill() }
+        assertNull(pickNext(emptySet(), emptyMap(), null))
+        val sim = Sim(1)
         assertEquals("p1", sim.next())
-        assertEquals(1, sim.rows.size)
-        assertFalse(planFeed(sim.rows, sim.photos, sim.seenAt).newCycle)
+        assertNull(sim.next()) // Nothing else to show, so the photo stays.
+        assertEquals(Pick("p1", newCycle = true), pickNext(setOf("p1"), mapOf("p1" to 2L), null))
     }
 }

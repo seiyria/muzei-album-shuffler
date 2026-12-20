@@ -1,6 +1,5 @@
 package app.albumshuffle
 
-import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.BaseColumns
@@ -21,22 +20,27 @@ class AlbumFeed(private val context: Context) {
         synchronized(LOCK) { store.save(link, album) }
     }
 
-    /** Tops up Muzei's queue from the cache. No network access. */
-    fun refill() = synchronized(LOCK) {
-        val seenAt = store.seenAt()
-        val plan = planFeed(rows(), store.photoIds(), seenAt)
-        if (plan.newCycle) store.clearSeen(except = seenAt.maxByOrNull { it.value }?.key)
-        add(plan)
-        plan.deleteRows.forEach(::deleteRow)
+    /**
+     * Replaces the photo on screen with the next one. No network access: Muzei downloads it.
+     * Muzei is only ever given this one photo, so it changes only when this is called.
+     */
+    fun next() = synchronized(LOCK) {
+        val current = rows().lastOrNull()?.photoId
+        val pick = pickNext(store.photoIds(), store.seenAt(), current) ?: return@synchronized
+        if (pick.newCycle) store.clearSeen(except = current)
+        store.photo(pick.photoId)?.let { client.setArtwork(toArtwork(it)) }
     }
 
-    /** Starts over in a new order. Removing the photo on screen makes Muzei show another. */
+    /** Makes sure Muzei has a photo from the album, keeping the one on screen if it still is. */
+    fun ensureArtwork() = synchronized(LOCK) {
+        val rows = rows()
+        if (rows.size != 1 || rows.single().photoId !in store.photoIds()) next()
+    }
+
+    /** Starts over in a new order, and moves on from the photo on screen. */
     fun reshuffle() = synchronized(LOCK) {
         store.clearSeen()
-        val old = rows()
-        // Add first, so Muzei never finds the queue empty.
-        add(planFeed(emptyList(), store.photoIds(), emptyMap()))
-        old.forEach { deleteRow(it.rowId) }
+        next()
     }
 
     fun rows(): List<FeedRow> = context.contentResolver.query(
@@ -47,16 +51,7 @@ class AlbumFeed(private val context: Context) {
         buildList { while (c.moveToNext()) add(FeedRow(c.getLong(0), c.getString(1).orEmpty())) }
     }.orEmpty()
 
-    private fun add(plan: FeedPlan) {
-        val artwork = plan.addPhotos.mapNotNull { store.photo(it) }.map(::toArtwork)
-        if (artwork.isNotEmpty()) client.addArtwork(artwork)
-    }
-
-    private fun deleteRow(id: Long) {
-        context.contentResolver.delete(ContentUris.withAppendedId(client.contentUri, id), null, null)
-    }
-
-    // There is deliberately no token: Muzei would update the old row instead of adding a new one.
+    // There is deliberately no token: Muzei would update the old row instead of switching to a new one.
     private fun toArtwork(photo: Photo) = Artwork(
         title = store.title,
         byline = if (photo.takenAt > 0) DateFormat.getDateInstance().format(Date(photo.takenAt)) else null,

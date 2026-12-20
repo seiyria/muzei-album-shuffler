@@ -5,8 +5,12 @@ import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
@@ -66,6 +70,29 @@ class SettingsActivity : ComponentActivity() {
                 runOnUiThread { showCached(getString(R.string.shuffled)) }
             }
         }
+        findViewById<Spinner>(R.id.interval).apply {
+            adapter = ArrayAdapter.createFromResource(
+                context, R.array.intervals, android.R.layout.simple_spinner_dropdown_item
+            )
+            setSelection(ShuffleWorker.INTERVALS.indexOf(store.intervalMinutes).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
+                    val minutes = ShuffleWorker.INTERVALS[position]
+                    if (minutes == store.intervalMinutes) return // Also called for the initial selection
+                    store.intervalMinutes = minutes
+                    reschedule()
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>) = Unit
+            }
+        }
+        findViewById<Switch>(R.id.wifi_only).apply {
+            isChecked = store.wifiOnly
+            setOnCheckedChangeListener { _, checked ->
+                store.wifiOnly = checked
+                reschedule()
+            }
+        }
         val muzei = packageManager.getLaunchIntentForPackage("net.nurik.roman.muzei")
         findViewById<Button>(R.id.muzei).apply {
             setOnClickListener { startActivity(muzei) }
@@ -77,6 +104,10 @@ class SettingsActivity : ComponentActivity() {
         finishSetup()
         WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SyncWorker.SYNC_NOW)
             .observe(this) { it.firstOrNull()?.let(::showSync) }
+    }
+
+    private fun reschedule() {
+        if (store.link != null) SyncWorker.ensureScheduled(this, update = true)
     }
 
     private fun sync() {
