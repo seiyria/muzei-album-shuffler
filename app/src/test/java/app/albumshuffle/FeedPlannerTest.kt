@@ -18,7 +18,7 @@ class FeedPlannerTest {
 
         /** The timer fires, then Muzei opens the new photo unless [fails]. */
         fun next(fails: (String) -> Boolean = { false }): String? {
-            val pick = pickNext(photos, seenAt, current, random) ?: return null
+            val pick = pickNext(photos, seenAt, setOfNotNull(current), random) ?: return null
             if (pick.newCycle) seenAt.keys.retainAll { it == current }
             current = pick.photoId
             if (fails(pick.photoId)) return null
@@ -59,10 +59,10 @@ class FeedPlannerTest {
 
     @Test
     fun handlesTinyAlbums() {
-        assertNull(pickNext(emptySet(), emptyMap(), null))
+        assertNull(pickNext(emptySet(), emptyMap(), emptySet()))
         val sim = Sim(1)
         assertEquals("p1", sim.next())
         assertNull(sim.next()) // Nothing else to show, so the photo stays.
-        assertEquals(Pick("p1", newCycle = true), pickNext(setOf("p1"), mapOf("p1" to 2L), null))
+        assertEquals(Pick("p1", newCycle = true), pickNext(setOf("p1"), mapOf("p1" to 2L), emptySet()))
     }
 }

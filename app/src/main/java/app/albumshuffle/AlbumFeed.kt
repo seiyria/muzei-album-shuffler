@@ -1,5 +1,6 @@
 package app.albumshuffle
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.BaseColumns
@@ -20,27 +21,52 @@ class AlbumFeed(private val context: Context) {
         synchronized(LOCK) { store.save(link, album) }
     }
 
-    /**
-     * Replaces the photo on screen with the next one. No network access: Muzei downloads it.
-     * Muzei is only ever given this one photo, so it changes only when this is called.
-     */
+    // Muzei holds the photo on screen plus one queued behind it, for its own next button and
+    // double-tap. Muzei downloads a photo as soon as it's added, so the queued one is ready.
+
+    /** Moves on to the queued photo, which Muzei has already downloaded. No network access. */
     fun next() = synchronized(LOCK) {
-        val current = rows().lastOrNull()?.photoId
-        val pick = pickNext(store.photoIds(), store.seenAt(), current) ?: return@synchronized
-        if (pick.newCycle) store.clearSeen(except = current)
-        store.photo(pick.photoId)?.let { client.setArtwork(toArtwork(it)) }
+        val rows = rows()
+        if (rows.size < 2 || rows.last().photoId !in store.photoIds()) return@synchronized replace()
+        // Removing the photo on screen makes Muzei switch to the queued one, then ask for more.
+        rows.dropLast(1).forEach { deleteRow(it.rowId) }
     }
 
-    /** Makes sure Muzei has a photo from the album, keeping the one on screen if it still is. */
-    fun ensureArtwork() = synchronized(LOCK) {
+    /** Muzei asks for more once it shows the last photo: queue one more behind it. */
+    fun queueNext() = synchronized(LOCK) {
         val rows = rows()
-        if (rows.size != 1 || rows.single().photoId !in store.photoIds()) next()
+        val last = rows.lastOrNull()
+        if (last == null || last.photoId !in store.photoIds()) return@synchronized replace()
+        rows.dropLast(1).forEach { deleteRow(it.rowId) }
+        pick(exclude = setOf(last.photoId), shown = last.photoId)?.let { client.addArtwork(toArtwork(it)) }
+    }
+
+    /** Queues a photo if none is, e.g. after an update, without changing the one on screen. */
+    fun ensureArtwork() = synchronized(LOCK) {
+        if (rows().size < 2) queueNext()
+    }
+
+    /** Replaces everything with a new photo. Muzei then asks for one to queue behind it. */
+    private fun replace() {
+        val rows = rows()
+        val photo = pick(exclude = rows.mapTo(HashSet()) { it.photoId }, rows.lastOrNull()?.photoId) ?: return
+        client.setArtwork(toArtwork(photo))
+    }
+
+    private fun pick(exclude: Set<String>, shown: String?): Photo? {
+        val pick = pickNext(store.photoIds(), store.seenAt(), exclude) ?: return null
+        if (pick.newCycle) store.clearSeen(except = shown)
+        return store.photo(pick.photoId)
+    }
+
+    private fun deleteRow(id: Long) {
+        context.contentResolver.delete(ContentUris.withAppendedId(client.contentUri, id), null, null)
     }
 
     /** Starts over in a new order, and moves on from the photo on screen. */
     fun reshuffle() = synchronized(LOCK) {
         store.clearSeen()
-        next()
+        replace()
     }
 
     fun rows(): List<FeedRow> = context.contentResolver.query(

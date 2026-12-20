@@ -102,6 +102,8 @@ class SettingsActivity : ComponentActivity() {
 
         showCached()
         finishSetup()
+        // Queues a photo for Muzei's next button if nothing is, e.g. after an update.
+        if (store.link != null) thread { AlbumFeed(applicationContext).ensureArtwork() }
         WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SyncWorker.SYNC_NOW)
             .observe(this) { it.firstOrNull()?.let(::showSync) }
     }

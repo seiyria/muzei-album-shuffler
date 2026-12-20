@@ -11,8 +11,8 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 /**
- * Changes the photo on the user's chosen interval. Muzei only ever holds the one photo on screen,
- * so its own timer has nothing to move on to, and only downloads when this runs.
+ * Changes the photo on the user's chosen interval. Muzei's own Auto Advance should be off,
+ * or it changes photos too.
  */
 class ShuffleWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 

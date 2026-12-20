@@ -66,10 +66,15 @@
             android:id="@+id/wifi_only"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
             android:minHeight="48dp"
             android:text="@string/wifi_only"
             android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/muzei_advance_hint" />
 
         <Button
             android:id="@+id/shuffle"

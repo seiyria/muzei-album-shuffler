@@ -10,7 +10,6 @@
     <string name="link_hint" translatable="false">https://photos.app.goo.gl/…</string>
     <string name="sync">Sync album</string>
     <string name="shuffle">Shuffle</string>
-    <string name="next_photo">Next photo</string>
     <string name="interval_label">Change photo</string>
     <string-array name="intervals">
         <item>Every 15 minutes</item>
@@ -20,6 +19,7 @@
         <item>Every day</item>
     </string-array>
     <string name="wifi_only">Only change on Wi-Fi</string>
+    <string name="muzei_advance_hint">Set Muzei\'s own Auto Advance to \"Don\'t auto advance\", or it changes photos too.</string>
     <string name="open_photo">Open photo</string>
     <string name="copy_link">Copy link</string>
     <string name="link_copied">Link copied</string>

@@ -38,16 +38,20 @@ class MuzeiContractTest {
         assertTrue(store.photoIds().size > 50)
         assertEquals(1, feed.rows().size)
 
-        // Muzei running out keeps the photo on screen; the timer moves on.
+        // Muzei asks for more once it reaches the last photo, so one is queued behind it.
         val first = feed.rows().single()
+        requestLoad()
+        val queued = feed.rows().last()
+        assertEquals(listOf(first.photoId, queued.photoId), feed.rows().map { it.photoId })
         open(first)
         assertEquals(setOf(first.photoId), store.seenAt().keys)
-        requestLoad()
-        assertEquals(listOf(first), feed.rows())
-        feed.next()
-        val second = feed.rows().single()
-        assertTrue(second.photoId != first.photoId)
 
+        // The timer moves on to the queued photo; Muzei then asks for another.
+        feed.next()
+        assertEquals(listOf(queued), feed.rows())
+        requestLoad()
+        assertEquals(2, feed.rows().size)
+        val second = feed.rows().first()
         // A dead URL is repaired by syncing again.
         val deadUrl = "https://lh3.googleusercontent.com/pw/broken"
         store.lastRepair = 0

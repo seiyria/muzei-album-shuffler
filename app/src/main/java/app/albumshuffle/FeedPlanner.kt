@@ -10,20 +10,20 @@ data class Pick(val photoId: String, val newCycle: Boolean)
 
 /**
  * Chooses the next photo to show. Photos are drawn at random from those not yet seen, so nothing
- * repeats until all have been. The photo on screen is never picked, and sits out the start of the
- * next cycle.
+ * repeats until all have been. Photos Muzei already holds are never picked, so the one on screen
+ * sits out the start of the next cycle.
  *
  * @param seenAt photo ID to the time it was first opened in this cycle
- * @param current the photo on screen now, if any
+ * @param exclude the photos Muzei holds now
  * @return null when there is nothing else to show
  */
 fun pickNext(
     photoIds: Set<String>,
     seenAt: Map<String, Long>,
-    current: String?,
+    exclude: Set<String>,
     random: Random = Random,
 ): Pick? {
-    val others = photoIds - setOfNotNull(current)
+    val others = photoIds - exclude
     val unseen = others - seenAt.keys
     if (unseen.isNotEmpty()) return Pick(unseen.random(random), newCycle = false)
     return others.randomOrNull(random)?.let { Pick(it, newCycle = true) }

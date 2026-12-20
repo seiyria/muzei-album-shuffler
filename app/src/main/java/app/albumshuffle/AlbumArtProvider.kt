@@ -21,8 +21,7 @@ class AlbumArtProvider : MuzeiArtProvider() {
     override fun onLoadRequested(initial: Boolean) {
         val context = context ?: return
         if (PhotoStore.get(context).link == null) return
-        // Muzei asks when its own timer runs out of photos, but the photo only changes on ours.
-        AlbumFeed(context).ensureArtwork()
+        AlbumFeed(context).queueNext()
         SyncWorker.ensureScheduled(context)
     }
 
@@ -69,12 +68,11 @@ class AlbumArtProvider : MuzeiArtProvider() {
         fun action(icon: Int, label: Int, intent: PendingIntent) = context.getString(label).let {
             RemoteActionCompat(IconCompat.createWithResource(context, icon), it, it, intent)
         }
-        fun shuffle(action: String) = PendingIntent.getBroadcast(
-            context, 0, Intent(action, null, context, ShuffleReceiver::class.java), PendingIntent.FLAG_IMMUTABLE
+        val shuffle = PendingIntent.getBroadcast(
+            context, 0, Intent(context, ShuffleReceiver::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         return listOfNotNull(
-            action(R.drawable.ic_next, R.string.next_photo, shuffle(ShuffleReceiver.NEXT)),
-            action(R.drawable.ic_shuffle, R.string.shuffle, shuffle(ShuffleReceiver.SHUFFLE)),
+            action(R.drawable.ic_shuffle, R.string.shuffle, shuffle),
             getArtworkInfo(artwork)?.let { action(R.drawable.ic_open_photo, R.string.open_photo, it) },
             artwork.webUri?.let { page ->
                 val copy = Intent(Intent.ACTION_VIEW, page, context, CopyLinkReceiver::class.java)
