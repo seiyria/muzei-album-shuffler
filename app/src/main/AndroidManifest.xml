@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <queries>
+        <package android:name="net.nurik.roman.muzei" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Lets SettingsActivity tell Muzei's setup step from its Settings button. -->
+        <activity-alias
+            android:name=".SetupActivity"
+            android:exported="true"
+            android:targetActivity=".SettingsActivity" />
+
+        <provider
+            android:name=".AlbumArtProvider"
+            android:authorities="app.albumshuffle.art"
+            android:description="@string/provider_description"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="com.google.android.apps.muzei.api.ACCESS_PROVIDER">
+            <intent-filter>
+                <action android:name="com.google.android.apps.muzei.api.MuzeiArtProvider" />
+            </intent-filter>
+            <meta-data
+                android:name="settingsActivity"
+                android:value="app.albumshuffle.SettingsActivity" />
+            <meta-data
+                android:name="setupActivity"
+                android:value="app.albumshuffle.SetupActivity" />
+        </provider>
+
+        <receiver
+            android:name=".ShuffleReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

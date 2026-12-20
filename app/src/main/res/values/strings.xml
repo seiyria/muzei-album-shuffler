@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Album Shuffle</string>
+    <string name="provider_description">Shuffles a public Google Photos album</string>
+    <plurals name="provider_status">
+        <item quantity="one">%1$s, %2$,d photo</item>
+        <item quantity="other">%1$s, %2$,d photos</item>
+    </plurals>
+    <string name="link_label">Public Google Photos album link</string>
+    <string name="link_hint" translatable="false">https://photos.app.goo.gl/…</string>
+    <string name="sync">Sync album</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="open_muzei">Open Muzei</string>
+    <string name="syncing">Reading the album…</string>
+    <string name="shuffled">Shuffled.</string>
+    <string name="no_album">No album yet. In Google Photos, turn on link sharing for an album and paste its link here.</string>
+    <string name="bad_link">Paste a link that starts with https://photos.app.goo.gl/ or https://photos.google.com/share/</string>
+    <string name="network_error">Couldn\'t reach Google Photos (%1$s). Check your connection and try again.</string>
+    <plurals name="album_status">
+        <item quantity="one">%1$s\n%2$,d photo, %3$,d seen since the last shuffle\nSynced %4$s</item>
+        <item quantity="other">%1$s\n%2$,d photos, %3$,d seen since the last shuffle\nSynced %4$s</item>
+    </plurals>
+</resources>

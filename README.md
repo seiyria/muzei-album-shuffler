@@ -1,0 +1,28 @@
+# Album Shuffle for Muzei
+
+A [Muzei](https://muzei.co) source that shuffles a public Google Photos album. There is no server, API key or login.
+
+## Use
+
+1. Build and install the app (see below). The APK is written to `app/build/outputs/apk/debug/`.
+2. In Google Photos, turn on link sharing for an album and copy its link.
+3. In Muzei, choose **Sources > Album Shuffle** and paste the link.
+
+Muzei's own settings control how often the wallpaper changes. **Shuffle** starts over in a new order.
+
+## How it works
+
+- `Album.kt` reads the album's public page, 300 items at a time. Google has no official API for this, so if syncing breaks, look here first.
+- `PhotoStore.kt` caches every photo's URL and whether it has been seen. It syncs daily. If Google's count doesn't match what was read, nothing is removed from the cache.
+- `FeedPlanner.kt` queues 25 random unseen photos at a time, so nothing repeats until the whole album has been shown.
+- `AlbumArtProvider.kt` downloads images when Muzei asks. If a URL has expired, it syncs again, at most once an hour.
+
+Videos are skipped.
+
+## Build and test
+
+Needs JDK 17+ and Android SDK 35.
+
+    ./gradlew assembleDebug testDebugUnitTest
+
+Set `ALBUM_URL` to also test against a real album. `MuzeiContractTest` does the same on a device (`-e albumUrl <link>`). It replaces the installed app's album and queue.
