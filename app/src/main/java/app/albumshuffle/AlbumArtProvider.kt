@@ -3,7 +3,9 @@ package app.albumshuffle
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.util.DisplayMetrics
 import android.view.Display
 import androidx.core.app.RemoteActionCompat
@@ -63,12 +65,41 @@ class AlbumArtProvider : MuzeiArtProvider() {
 
     override fun getCommandActions(artwork: Artwork): List<RemoteActionCompat> {
         val context = context ?: return emptyList()
-        val label = context.getString(R.string.shuffle)
-        val intent = PendingIntent.getBroadcast(
+        fun action(icon: Int, label: Int, intent: PendingIntent) = context.getString(label).let {
+            RemoteActionCompat(IconCompat.createWithResource(context, icon), it, it, intent)
+        }
+        val shuffle = PendingIntent.getBroadcast(
             context, 0, Intent(context, ShuffleReceiver::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val icon = IconCompat.createWithResource(context, R.drawable.ic_shuffle)
-        return listOf(RemoteActionCompat(icon, label, label, intent))
+        return listOfNotNull(
+            action(R.drawable.ic_shuffle, R.string.shuffle, shuffle),
+            getArtworkInfo(artwork)?.let { action(R.drawable.ic_open_photo, R.string.open_photo, it) },
+            artwork.webUri?.let { page ->
+                val copy = Intent(Intent.ACTION_VIEW, page, context, CopyLinkReceiver::class.java)
+                action(
+                    R.drawable.ic_copy_link, R.string.copy_link,
+                    PendingIntent.getBroadcast(context, 0, copy, PendingIntent.FLAG_IMMUTABLE)
+                )
+            },
+        )
+    }
+
+    /**
+     * Opens the photo's own page, where the album's owner can remove it. This has to be a browser:
+     * the Google Photos app takes over these links but only opens the album, not the photo.
+     */
+    override fun getArtworkInfo(artwork: Artwork): PendingIntent? {
+        val context = context ?: return null
+        val page = artwork.webUri ?: return null
+        // Only browsers claim a web address without a host.
+        val anyPage = Intent(Intent.ACTION_VIEW, Uri.parse("https:")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val packages = context.packageManager
+        val default = packages.resolveActivity(anyPage, PackageManager.MATCH_DEFAULT_ONLY)
+        val browsers = packages.queryIntentActivities(anyPage, 0).map { it.activityInfo.packageName }
+        // With no default set, Android resolves to its own chooser, which isn't in the list.
+        val browser = default?.activityInfo?.packageName?.takeIf { it in browsers } ?: browsers.firstOrNull()
+        val intent = Intent(Intent.ACTION_VIEW, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(browser)
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
     /** Image URLs aren't guaranteed to last, so re-read the album, but not for every failure. */

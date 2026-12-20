@@ -10,6 +10,8 @@ A [Muzei](https://muzei.co) source that shuffles a public Google Photos album. T
 
 Muzei's own settings control how often the wallpaper changes. **Shuffle** starts over in a new order.
 
+To remove a photo you don't like, press **Open photo** in Muzei (or tap the title). Its page opens in your browser, where you can remove it if you're signed in as the album's owner. **Copy link** copies the same address, to open somewhere else.
+
 ## How it works
 
 - `Album.kt` reads the album's public page, 300 items at a time. Google has no official API for this, so if syncing breaks, look here first.
